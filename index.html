@@ -1597,9 +1597,9 @@
 
     const rowsJoueurs = [[
       'Joueur',
-      'Mardi · confirmés','Mardi · annulations','Mardi · absences','Mardi · avance moyenne (jours)',
-      'Jeudi · confirmés','Jeudi · annulations','Jeudi · absences','Jeudi · avance moyenne (jours)',
-      'Total · confirmés','Total · annulations','Total · absences'
+      'Mar · conf.','Mar · annul.','Mar · abs.','Mar · avance (j)',
+      'Jeu · conf.','Jeu · annul.','Jeu · abs.','Jeu · avance (j)',
+      'Total · conf.','Total · annul.','Total · abs.'
     ]];
     for (const joueur of joueurs) {
       rowsJoueurs.push([
@@ -1614,15 +1614,74 @@
       ]);
     }
 
+    const rowsJoueursTaux = [[
+      'Joueur',
+      'Total conf. %','Total annul. %','Total abs. %','Avance moy. (j)',
+      'Mar conf. %','Mar annul. %','Mar abs. %','Avance moy. (j)',
+      'Jeu conf. %','Jeu annul. %','Jeu abs. %','Avance moy. (j)'
+    ]];
+    const taux = (valeur, seances) => seances > 0 ? valeur / seances : '';
+    for (const joueur of joueurs) {
+      const delais = [
+        joueur.mardi.delaiNb ? joueur.mardi.delaiSomme / joueur.mardi.delaiNb : null,
+        joueur.jeudi.delaiNb ? joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb : null
+      ].filter(valeur => Number.isFinite(valeur));
+      rowsJoueursTaux.push([
+        [joueur.nom, joueur.prenom].filter(Boolean).join(' '),
+        taux(joueur.mardi.confirmes + joueur.jeudi.confirmes, global.total.seances),
+        taux(joueur.mardi.annulations + joueur.jeudi.annulations, global.total.seances),
+        taux(joueur.mardi.absences + joueur.jeudi.absences, global.total.seances),
+        delais.length ? Number((delais.reduce((somme, valeur) => somme + valeur, 0) / delais.length).toFixed(1)) : '',
+        taux(joueur.mardi.confirmes, global.mardi.seances),
+        taux(joueur.mardi.annulations, global.mardi.seances),
+        taux(joueur.mardi.absences, global.mardi.seances),
+        joueur.mardi.delaiNb ? Number((joueur.mardi.delaiSomme / joueur.mardi.delaiNb).toFixed(1)) : '',
+        taux(joueur.jeudi.confirmes, global.jeudi.seances),
+        taux(joueur.jeudi.annulations, global.jeudi.seances),
+        taux(joueur.jeudi.absences, global.jeudi.seances),
+        joueur.jeudi.delaiNb ? Number((joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb).toFixed(1)) : ''
+      ]);
+    }
+
     const classeur = XLSX.utils.book_new();
+    const feuilleJoueursTaux = XLSX.utils.aoa_to_sheet(rowsJoueursTaux);
+    feuilleJoueursTaux['!cols'] = [
+      { wch: 24 },
+      { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 14 },
+      { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 14 },
+      { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 14 }
+    ];
+    feuilleJoueursTaux['!rows'] = [{ hpt: 28 }];
+    feuilleJoueursTaux['!autofilter'] = { ref: 'A1:M' + rowsJoueursTaux.length };
+    for (let ligne = 2; ligne <= rowsJoueursTaux.length; ligne++) {
+      for (const colonne of ['B','C','D','F','G','H','J','K','L']) {
+        const cellule = feuilleJoueursTaux[colonne + ligne];
+        if (cellule) cellule.z = '0%';
+      }
+      for (const colonne of ['E','I','M']) {
+        const cellule = feuilleJoueursTaux[colonne + ligne];
+        if (cellule && typeof cellule.v === 'number') cellule.z = '0.0';
+      }
+    }
+
     const feuilleCreneaux = XLSX.utils.aoa_to_sheet(rowsCreneaux);
     feuilleCreneaux['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 12 }];
+    feuilleCreneaux['!rows'] = [{ hpt: 24 }];
     feuilleCreneaux['!autofilter'] = { ref: 'A1:C' + rowsCreneaux.length };
+
     const feuilleJoueurs = XLSX.utils.aoa_to_sheet(rowsJoueurs);
-    feuilleJoueurs['!cols'] = [{ wch: 24 },{ wch: 18 },{ wch: 20 },{ wch: 16 },{ wch: 24 },{ wch: 18 },{ wch: 20 },{ wch: 16 },{ wch: 24 },{ wch: 18 },{ wch: 20 },{ wch: 16 }];
+    feuilleJoueurs['!cols'] = [
+      { wch: 24 },
+      { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 15 },
+      { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 15 },
+      { wch: 12 }, { wch: 12 }, { wch: 10 }
+    ];
+    feuilleJoueurs['!rows'] = [{ hpt: 28 }];
     feuilleJoueurs['!autofilter'] = { ref: 'A1:L' + rowsJoueurs.length };
+
+    XLSX.utils.book_append_sheet(classeur, feuilleJoueursTaux, officiel ? 'Joueurs' : 'Joueurs test');
     XLSX.utils.book_append_sheet(classeur, feuilleCreneaux, officiel ? 'Créneaux' : 'Créneaux test');
-    XLSX.utils.book_append_sheet(classeur, feuilleJoueurs, officiel ? 'Joueurs' : 'Joueurs test');
+    XLSX.utils.book_append_sheet(classeur, feuilleJoueurs, officiel ? 'Joueurs bruts' : 'Joueurs bruts test');
     const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Indian/Reunion' });
     const type = officiel ? 'saison' : 'apercu-test';
     XLSX.writeFile(classeur, 'stats-blr-google-sheets-' + type + '-' + (statsAdminData.season || '') + '-' + date + '.xlsx');

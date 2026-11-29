@@ -17,6 +17,66 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @media (max-width: 639px) {
+      #admin-stats-table-scroll {
+        overflow-x: hidden !important;
+      }
+      #admin-stats-table-scroll .admin-stats-table {
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed;
+        font-size: 9px;
+      }
+      #admin-stats-table-scroll .admin-stats-table th,
+      #admin-stats-table-scroll .admin-stats-table td {
+        padding: 5px 2px !important;
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+      }
+      #admin-stats-table-scroll .admin-stats-table thead th:first-child,
+      #admin-stats-table-scroll .admin-stats-table tbody th {
+        width: 34%;
+        min-width: 0 !important;
+      }
+      #admin-stats-table-scroll .admin-stats-table tbody th > div {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px;
+      }
+      #admin-stats-table-scroll .admin-stats-table tbody th button {
+        padding: 1px 4px !important;
+        font-size: 8px !important;
+        line-height: 1.2;
+      }
+      #admin-stats-table-scroll .admin-stats-table td {
+        width: 16.5%;
+        font-size: 9px;
+      }
+      #admin-stats-table-scroll[data-vue="total"] .admin-stats-table tbody tr > :nth-child(n+6),
+      #admin-stats-table-scroll[data-vue="total"] .admin-stats-table thead tr:first-child > :nth-child(n+3),
+      #admin-stats-table-scroll[data-vue="total"] .admin-stats-table thead tr:nth-child(2) > :nth-child(n+5),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table tbody tr > :nth-child(n+2):nth-child(-n+5),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table tbody tr > :nth-child(n+10),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table thead tr:first-child > :nth-child(2),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table thead tr:first-child > :nth-child(4),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table thead tr:nth-child(2) > :nth-child(-n+4),
+      #admin-stats-table-scroll[data-vue="mardi"] .admin-stats-table thead tr:nth-child(2) > :nth-child(n+9),
+      #admin-stats-table-scroll[data-vue="jeudi"] .admin-stats-table tbody tr > :nth-child(n+2):nth-child(-n+9),
+      #admin-stats-table-scroll[data-vue="jeudi"] .admin-stats-table thead tr:first-child > :nth-child(-n+3),
+      #admin-stats-table-scroll[data-vue="jeudi"] .admin-stats-table thead tr:nth-child(2) > :nth-child(-n+8) {
+        display: none;
+      }
+      #admin-stats-table-scroll .admin-stats-table thead tr:first-child th[colspan="4"] {
+        text-align: center;
+      }
+      #admin-stats-table-scroll .admin-stats-table thead tr:nth-child(2) th {
+        font-size: 8px;
+        vertical-align: bottom;
+      }
+    }
+  </style>
 </head>
 
 <body class="font-sans antialiased pb-10" style="background-color:#131330">
@@ -238,6 +298,7 @@
   let voteCorrectionNomAdminId = null;
   let statsJoueursMasques = [];
   let afficherStatsJoueursMasques = false;
+  let vueMobileStats = 'total';
   let erreurChargementMasquesStats = '';
 
   function echapper(valeur) {
@@ -1419,8 +1480,16 @@
     zoneJoueurs.innerHTML = avertissementJoueurs +
       '<p class="mb-2 text-[10px] text-slate-400">Avance moyenne entre le vote initial et le début du créneau, en jours décimaux. Les votes ensuite annulés ou mis en attente restent inclus.</p>' +
       '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Mardi et jeudi : taux sur le nombre de séances relevées de chaque jour. L’avance moyenne globale est la moyenne des deux avances moyennes journalières. Le classeur téléchargé conserve les nombres bruts.</p>' +
-      '<div class="overflow-x-auto rounded-lg border border-slate-700" style="-webkit-overflow-scrolling:touch">' +
-        '<table class="min-w-[1120px] w-full text-[10px] text-slate-200">' +
+      '<div class="mb-2 sm:hidden">' +
+        '<p class="mb-1 text-[10px] text-slate-400">Choisis une période pour voir ses indicateurs sans défilement horizontal.</p>' +
+        '<div class="grid grid-cols-3 gap-1" role="group" aria-label="Période des statistiques">' +
+          '<button type="button" data-vue-stats="total" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Total saison</button>' +
+          '<button type="button" data-vue-stats="mardi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Mardi</button>' +
+          '<button type="button" data-vue-stats="jeudi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Jeudi</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="admin-stats-table-scroll" data-vue="' + vueMobileStats + '" class="overflow-x-auto rounded-lg border border-slate-700" style="-webkit-overflow-scrolling:touch">' +
+        '<table class="admin-stats-table w-full text-[10px] text-slate-200">' +
           '<thead>' +
             '<tr class="bg-slate-800 text-[10px] uppercase">' +
               '<th rowspan="2" class="sticky left-0 z-20 min-w-[105px] bg-slate-800 px-2 py-2 text-left">Joueur</th>' +
@@ -1440,10 +1509,31 @@
     zoneJoueurs.querySelectorAll('[data-action-visibilite-joueur="1"]').forEach(bouton => {
       bouton.addEventListener('click', () => modifierVisibiliteJoueurStats(bouton));
     });
+    zoneJoueurs.querySelectorAll('[data-vue-stats]').forEach(bouton => {
+      bouton.addEventListener('click', () => changerVueMobileStats(bouton.dataset.vueStats));
+    });
+    appliquerVueMobileStats();
     const caseMasques = document.getElementById('admin-afficher-lignes-masquees');
     if (caseMasques) caseMasques.checked = afficherStatsJoueursMasques;
     const etatMasques = document.getElementById('admin-lignes-masquees-etat');
     if (etatMasques) etatMasques.textContent = erreurChargementMasquesStats || (clesMasquees.size + (clesMasquees.size === 1 ? ' ligne masquée' : ' lignes masquées'));
+  }
+
+  function changerVueMobileStats(vue) {
+    if (!['total', 'mardi', 'jeudi'].includes(vue)) return;
+    vueMobileStats = vue;
+    appliquerVueMobileStats();
+  }
+
+  function appliquerVueMobileStats() {
+    const tableau = document.getElementById('admin-stats-table-scroll');
+    if (tableau) tableau.dataset.vue = vueMobileStats;
+    document.querySelectorAll('[data-vue-stats]').forEach(bouton => {
+      const actif = bouton.dataset.vueStats === vueMobileStats;
+      bouton.setAttribute('aria-pressed', String(actif));
+      bouton.className = 'rounded-lg border px-2 py-1.5 text-[11px] font-bold ' +
+        (actif ? 'border-blue-500 bg-blue-700 text-white' : 'border-slate-600 bg-slate-800 text-slate-300');
+    });
   }
 
   function afficherLignesMasqueesStats(afficher) {

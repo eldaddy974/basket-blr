@@ -1462,7 +1462,7 @@
         ? formatMoyenne(delaisMoyens.reduce((somme, valeur) => somme + valeur, 0) / delaisMoyens.length)
         : '—';
       return '<tr class="border-b border-slate-700/80 ' + (estMasque ? 'bg-slate-950/50 opacity-60' : '') + '">' +
-        '<th scope="row" class="sticky left-0 z-10 min-w-[135px] bg-slate-800 px-2 py-2 text-left font-bold text-slate-100"><div class="flex flex-col items-start gap-1"><span>' + echapper([joueur.nom, joueur.prenom].filter(Boolean).join(' ')) + '</span><button type="button" data-action-visibilite-joueur="1" data-joueur-cle="' + echapper(joueurCle) + '" data-joueur-nom="' + echapper(joueur.nom) + '" data-joueur-prenom="' + echapper(joueur.prenom) + '" data-masquer="' + (!estMasque) + '" class="rounded border border-slate-500 bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold ' + (estMasque ? 'text-emerald-200' : 'text-slate-300') + '">' + (estMasque ? 'Afficher' : 'Masquer') + '</button></div></th>' +
+        '<th scope="row" class="sticky left-0 z-10 min-w-[135px] bg-slate-800 px-2 py-2 text-left font-bold text-slate-100"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><span>' + echapper([joueur.nom, joueur.prenom].filter(Boolean).join(' ')) + '</span><button type="button" data-action-visibilite-joueur="1" data-joueur-cle="' + echapper(joueurCle) + '" data-joueur-nom="' + echapper(joueur.nom) + '" data-joueur-prenom="' + echapper(joueur.prenom) + '" data-masquer="' + (!estMasque) + '" class="rounded border border-slate-500 bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold ' + (estMasque ? 'text-emerald-200' : 'text-slate-300') + '">' + (estMasque ? 'Afficher' : 'Masquer') + '</button></div></th>' +
         '<td class="px-2 py-2 text-center font-bold text-emerald-200">' + formatTauxSeances(cumule.confirmes) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-amber-200">' + formatTauxSeances(cumule.annulations) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-orange-200">' + formatTauxSeances(cumule.absences) + '</td>' +
@@ -1480,8 +1480,7 @@
     const avertissementJoueurs = releveOfficiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · données des créneaux actuels seulement; non incluses au cumul saisonnier.</p>';
     zoneJoueurs.innerHTML = avertissementJoueurs +
       '<p class="mb-2 text-[10px] text-slate-400">Avance moyenne entre le vote initial et le début du créneau, en jours décimaux. Les votes ensuite annulés ou mis en attente restent inclus.</p>' +
-      '<p class="mb-1 text-[10px] font-bold text-blue-200">Première séance comptabilisée : mardi 10 novembre 2026.</p>' +
-      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Mardi et jeudi : taux sur le nombre de séances relevées de chaque jour. L’avance moyenne globale est la moyenne des deux avances moyennes journalières. Le classeur téléchargé conserve les nombres bruts.</p>' +
+      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Première séance comptabilisée : mardi 10 novembre 2026. Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Mardi et jeudi : taux sur le nombre de séances relevées de chaque jour. L’avance moyenne globale est la moyenne des deux avances moyennes journalières. Le classeur téléchargé conserve les nombres bruts.</p>' +
       '<div class="mb-2 sm:hidden">' +
         '<p class="mb-1 text-[10px] text-slate-400">Choisis une période pour voir ses indicateurs sans défilement horizontal.</p>' +
         '<div class="grid grid-cols-3 gap-1" role="group" aria-label="Période des statistiques">' +

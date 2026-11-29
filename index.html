@@ -201,6 +201,10 @@
         <h4 class="mt-3 font-bold text-xs">Bilan global par créneau</h4>
         <div id="admin-stats-global" class="mt-2 space-y-2"></div>
         <h4 class="mt-4 font-bold text-xs">Bilan par joueur · ordre alphabétique</h4>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-600 bg-slate-900/60 p-2">
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-200"><input id="admin-afficher-lignes-masquees" type="checkbox" onchange="afficherLignesMasqueesStats(this.checked)" class="h-4 w-4 accent-blue-500">Afficher aussi les lignes masquées</label>
+          <span id="admin-lignes-masquees-etat" class="text-[10px] text-slate-400"></span>
+        </div>
         <div id="admin-stats-joueurs" class="mt-2"></div>
         <p class="mt-3 text-[11px] leading-relaxed text-slate-400">Les statistiques commencent le dimanche 8 novembre 2026 à 18 h (heure de La Réunion) ; les votes de test antérieurs sont exclus. Le relevé est capturé chaque vendredi à 9 h 50 avant la remise à zéro de midi. Les confirmations sont des réservations, pas un pointage de présence ; les absences sont signalées manuellement par un admin après le créneau. Les invités sont comptés sous le nom renseigné.</p>
         <button id="admin-stats-export" onclick="exporterStatsXLSX()" disabled class="w-full mt-3 bg-blue-600 disabled:bg-slate-700 disabled:text-slate-400 text-white font-bold py-3 rounded-xl text-sm">Télécharger le classeur pour Google Sheets (.xlsx)</button>
@@ -232,6 +236,9 @@
   let minuteurOuvertureH24 = null;
   let statsAdminData = null;
   let voteCorrectionNomAdminId = null;
+  let statsJoueursMasques = [];
+  let afficherStatsJoueursMasques = false;
+  let erreurChargementMasquesStats = '';
 
   function echapper(valeur) {
     return String(valeur ?? '').replace(/[&<>"']/g, c => ({
@@ -246,6 +253,10 @@
       .trim()
       .replace(/\s+/g, ' ')
       .toLocaleLowerCase('fr-FR');
+  }
+
+  function cleJoueurStats(nom, prenom) {
+    return normaliserNom(nom) + '|' + normaliserNom(prenom);
   }
 
   function memeNom(p1, n1, p2, n2) {
@@ -903,6 +914,14 @@
       const resultat = await appelerFonctionAdmin('get_all_admin_stats');
       statsAdminData = resultat;
       inscriptions = resultat.activeVotes || [];
+      try {
+        const visibilite = await appelerFonctionAdmin('get_hidden_stats_players');
+        statsJoueursMasques = Array.isArray(visibilite.hiddenPlayers) ? visibilite.hiddenPlayers : [];
+        erreurChargementMasquesStats = '';
+      } catch (erreurMasques) {
+        statsJoueursMasques = [];
+        erreurChargementMasquesStats = erreurMasques.message || 'Réglage de visibilité indisponible.';
+      }
       afficherVotesAdmin(resultat);
       afficherStatsSaisonAdmin(resultat);
       messageVotes.textContent = 'Votes confirmés et en attente des créneaux actuels.';
@@ -1342,8 +1361,26 @@
       absences,
       votesDelai
     );
-    if (!joueurs.length) {
-      zoneJoueurs.innerHTML = '<p class="rounded-lg border border-slate-700 bg-slate-800/70 p-3 text-xs text-slate-300">Aucun joueur inscrit ou signalé absent dans les statistiques de saison.</p>';
+    const clesMasquees = new Set(statsJoueursMasques.filter(ligne => ligne.masque === true).map(ligne => cleJoueurStats(ligne.nom, ligne.prenom)));
+    const joueursComplets = [...joueurs];
+    const clesJoueurs = new Set(joueursComplets.map(joueur => cleJoueurStats(joueur.nom, joueur.prenom)));
+    if (afficherStatsJoueursMasques) {
+      for (const cache of statsJoueursMasques) {
+        const cle = cleJoueurStats(cache.nom, cache.prenom);
+        if (cache.masque === true && !clesJoueurs.has(cle)) {
+          joueursComplets.push({ nom: cache.nom, prenom: cache.prenom,
+            mardi: { confirmes: 0, annulations: 0, absences: 0, delaiSomme: 0, delaiNb: 0 },
+            jeudi: { confirmes: 0, annulations: 0, absences: 0, delaiSomme: 0, delaiNb: 0 } });
+          clesJoueurs.add(cle);
+        }
+      }
+      joueursComplets.sort((a,b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }) || a.prenom.localeCompare(b.prenom, 'fr', { sensitivity: 'base' }));
+    }
+    const joueursAafficher = afficherStatsJoueursMasques
+      ? joueursComplets
+      : joueursComplets.filter(joueur => !clesMasquees.has(cleJoueurStats(joueur.nom, joueur.prenom)));
+    if (!joueursAafficher.length) {
+      zoneJoueurs.innerHTML = '<p class="rounded-lg border border-slate-700 bg-slate-800/70 p-3 text-xs text-slate-300">Aucune ligne visible. Coche « Afficher aussi les lignes masquées » pour consulter ou rétablir les lignes cachées.</p>';
       return;
     }
     const total = joueur => ({
@@ -1351,8 +1388,10 @@
       annulations: joueur.mardi.annulations + joueur.jeudi.annulations,
       absences: joueur.mardi.absences + joueur.jeudi.absences
     });
-    const lignes = joueurs.map(joueur => {
+    const lignes = joueursAafficher.map(joueur => {
       const cumule = total(joueur);
+      const joueurCle = cleJoueurStats(joueur.nom, joueur.prenom);
+      const estMasque = clesMasquees.has(joueurCle);
       const delaisMoyens = [
         joueur.mardi.delaiNb ? joueur.mardi.delaiSomme / joueur.mardi.delaiNb : null,
         joueur.jeudi.delaiNb ? joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb : null
@@ -1360,8 +1399,8 @@
       const avanceMoyenneTotale = delaisMoyens.length
         ? formatMoyenne(delaisMoyens.reduce((somme, valeur) => somme + valeur, 0) / delaisMoyens.length)
         : '—';
-      return '<tr class="border-b border-slate-700/80">' +
-        '<th scope="row" class="sticky left-0 z-10 min-w-[105px] bg-slate-800 px-2 py-2 text-left font-bold text-slate-100">' + echapper([joueur.nom, joueur.prenom].filter(Boolean).join(' ')) + '</th>' +
+      return '<tr class="border-b border-slate-700/80 ' + (estMasque ? 'bg-slate-950/50 opacity-60' : '') + '">' +
+        '<th scope="row" class="sticky left-0 z-10 min-w-[135px] bg-slate-800 px-2 py-2 text-left font-bold text-slate-100"><div class="flex flex-col items-start gap-1"><span>' + echapper([joueur.nom, joueur.prenom].filter(Boolean).join(' ')) + '</span><button type="button" data-action-visibilite-joueur="1" data-joueur-cle="' + echapper(joueurCle) + '" data-joueur-nom="' + echapper(joueur.nom) + '" data-joueur-prenom="' + echapper(joueur.prenom) + '" data-masquer="' + (!estMasque) + '" class="rounded border border-slate-500 bg-slate-700 px-1.5 py-0.5 text-[9px] font-bold ' + (estMasque ? 'text-emerald-200' : 'text-slate-300') + '">' + (estMasque ? 'Afficher' : 'Masquer') + '</button></div></th>' +
         '<td class="px-2 py-2 text-center font-bold text-emerald-200">' + formatTauxSeances(cumule.confirmes) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-amber-200">' + formatTauxSeances(cumule.annulations) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-orange-200">' + formatTauxSeances(cumule.absences) + '</td>' +
@@ -1398,6 +1437,45 @@
           '<tbody>' + lignes + '</tbody>' +
         '</table>' +
       '</div>';
+    zoneJoueurs.querySelectorAll('[data-action-visibilite-joueur="1"]').forEach(bouton => {
+      bouton.addEventListener('click', () => modifierVisibiliteJoueurStats(bouton));
+    });
+    const caseMasques = document.getElementById('admin-afficher-lignes-masquees');
+    if (caseMasques) caseMasques.checked = afficherStatsJoueursMasques;
+    const etatMasques = document.getElementById('admin-lignes-masquees-etat');
+    if (etatMasques) etatMasques.textContent = erreurChargementMasquesStats || (clesMasquees.size + (clesMasquees.size === 1 ? ' ligne masquée' : ' lignes masquées'));
+  }
+
+  function afficherLignesMasqueesStats(afficher) {
+    afficherStatsJoueursMasques = Boolean(afficher);
+    if (statsAdminData) afficherStatsSaisonAdmin(statsAdminData);
+  }
+
+  async function modifierVisibiliteJoueurStats(bouton) {
+    if (!profil.admin || !motDePasseAdminEnMemoire) return alert('Le mode Administrateur a expiré. Rouvre Profil et reconnecte-toi.');
+    const joueurCle = bouton.dataset.joueurCle || '';
+    const nom = bouton.dataset.joueurNom || '';
+    const prenom = bouton.dataset.joueurPrenom || '';
+    const masquer = bouton.dataset.masquer === 'true';
+    const action = masquer ? 'masquer' : 'réafficher';
+    if (masquer && !confirm('Masquer la ligne de ' + [nom, prenom].filter(Boolean).join(' ') + ' ? Ses votes et ses statistiques seront conservés.')) return;
+    bouton.disabled = true;
+    try {
+      await appelerFonctionAdmin('set_hidden_stats_player', {
+        joueur_cle: joueurCle,
+        nom,
+        prenom,
+        masque: masquer,
+        acteur: (profil.prenom + ' ' + profil.nom).trim()
+      });
+      const visibilite = await appelerFonctionAdmin('get_hidden_stats_players');
+      statsJoueursMasques = Array.isArray(visibilite.hiddenPlayers) ? visibilite.hiddenPlayers : [];
+      erreurChargementMasquesStats = '';
+      afficherStatsSaisonAdmin(statsAdminData);
+    } catch (error) {
+      bouton.disabled = false;
+      alert('Impossible de ' + action + ' cette ligne : ' + (error.message || error));
+    }
   }
 
   function exporterStatsXLSX() {

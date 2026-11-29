@@ -1310,8 +1310,8 @@
     const formatMoyenne = valeur => Number(valeur || 0).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const formatDelai = jour => jour.delaiNb ? formatMoyenne(jour.delaiSomme / jour.delaiNb) : '—';
     const nombreTotalSeances = global.total.seances;
-    const formatTauxSeances = valeur => nombreTotalSeances > 0
-      ? (100 * (Number(valeur) || 0) / nombreTotalSeances).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %'
+    const formatTauxSeances = (valeur, nombreSeances = nombreTotalSeances) => nombreSeances > 0
+      ? (100 * (Number(valeur) || 0) / nombreSeances).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %'
       : '—';
     if (zoneGlobal) {
       const blocs = [
@@ -1353,38 +1353,46 @@
     });
     const lignes = joueurs.map(joueur => {
       const cumule = total(joueur);
+      const delaisMoyens = [
+        joueur.mardi.delaiNb ? joueur.mardi.delaiSomme / joueur.mardi.delaiNb : null,
+        joueur.jeudi.delaiNb ? joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb : null
+      ].filter(valeur => Number.isFinite(valeur));
+      const avanceMoyenneTotale = delaisMoyens.length
+        ? formatMoyenne(delaisMoyens.reduce((somme, valeur) => somme + valeur, 0) / delaisMoyens.length)
+        : '—';
       return '<tr class="border-b border-slate-700/80">' +
         '<th scope="row" class="sticky left-0 z-10 min-w-[105px] bg-slate-800 px-2 py-2 text-left font-bold text-slate-100">' + echapper([joueur.nom, joueur.prenom].filter(Boolean).join(' ')) + '</th>' +
-        '<td class="px-2 py-2 text-center">' + joueur.mardi.confirmes + '</td>' +
-        '<td class="px-2 py-2 text-center">' + joueur.mardi.annulations + '</td>' +
-        '<td class="px-2 py-2 text-center text-orange-200">' + joueur.mardi.absences + '</td>' +
-        '<td class="px-2 py-2 text-center text-blue-200">' + formatDelai(joueur.mardi) + '</td>' +
-        '<td class="px-2 py-2 text-center">' + joueur.jeudi.confirmes + '</td>' +
-        '<td class="px-2 py-2 text-center">' + joueur.jeudi.annulations + '</td>' +
-        '<td class="px-2 py-2 text-center text-orange-200">' + joueur.jeudi.absences + '</td>' +
-        '<td class="px-2 py-2 text-center text-orange-200">' + formatDelai(joueur.jeudi) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-emerald-200">' + formatTauxSeances(cumule.confirmes) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-amber-200">' + formatTauxSeances(cumule.annulations) + '</td>' +
         '<td class="px-2 py-2 text-center font-bold text-orange-200">' + formatTauxSeances(cumule.absences) + '</td>' +
+        '<td class="px-2 py-2 text-center font-bold text-blue-200">' + avanceMoyenneTotale + '</td>' +
+        '<td class="px-2 py-2 text-center">' + formatTauxSeances(joueur.mardi.confirmes, global.mardi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center">' + formatTauxSeances(joueur.mardi.annulations, global.mardi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center text-orange-200">' + formatTauxSeances(joueur.mardi.absences, global.mardi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center text-blue-200">' + formatDelai(joueur.mardi) + '</td>' +
+        '<td class="px-2 py-2 text-center">' + formatTauxSeances(joueur.jeudi.confirmes, global.jeudi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center">' + formatTauxSeances(joueur.jeudi.annulations, global.jeudi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center text-orange-200">' + formatTauxSeances(joueur.jeudi.absences, global.jeudi.seances) + '</td>' +
+        '<td class="px-2 py-2 text-center text-blue-200">' + formatDelai(joueur.jeudi) + '</td>' +
       '</tr>';
     }).join('');
     const avertissementJoueurs = releveOfficiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · données des créneaux actuels seulement; non incluses au cumul saisonnier.</p>';
     zoneJoueurs.innerHTML = avertissementJoueurs +
       '<p class="mb-2 text-[10px] text-slate-400">Avance moyenne entre le vote initial et le début du créneau, en jours décimaux. Les votes ensuite annulés ou mis en attente restent inclus.</p>' +
-      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Les trois colonnes Total saison indiquent le taux sur ' + nombreTotalSeances + ' séances relevées. Le classeur téléchargé conserve les nombres bruts.</p>' +
+      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Mardi et jeudi : taux sur le nombre de séances relevées de chaque jour. L’avance moyenne globale est la moyenne des deux avances moyennes journalières. Le classeur téléchargé conserve les nombres bruts.</p>' +
       '<div class="overflow-x-auto rounded-lg border border-slate-700" style="-webkit-overflow-scrolling:touch">' +
-        '<table class="min-w-[930px] w-full text-[10px] text-slate-200">' +
+        '<table class="min-w-[1120px] w-full text-[10px] text-slate-200">' +
           '<thead>' +
             '<tr class="bg-slate-800 text-[10px] uppercase">' +
               '<th rowspan="2" class="sticky left-0 z-20 min-w-[105px] bg-slate-800 px-2 py-2 text-left">Joueur</th>' +
+              '<th colspan="4" class="px-2 py-2 text-emerald-200">Total saison (%)</th>' +
               '<th colspan="4" class="px-2 py-2 text-blue-200">Mardi</th>' +
               '<th colspan="4" class="px-2 py-2 text-orange-200">Jeudi</th>' +
-              '<th colspan="3" class="px-2 py-2 text-emerald-200">Total saison (%)</th>' +
             '</tr>' +
             '<tr class="bg-slate-900 text-slate-300">' +
-              '<th class="px-2 py-2">Confirmés</th><th class="px-2 py-2">Annulés</th><th class="px-2 py-2">Absents</th><th class="px-2 py-2">Avance moy. (j)</th>' +
-              '<th class="px-2 py-2">Confirmés</th><th class="px-2 py-2">Annulés</th><th class="px-2 py-2">Absents</th><th class="px-2 py-2">Avance moy. (j)</th>' +
-              '<th class="px-2 py-2">Confirmés %</th><th class="px-2 py-2">Annulés %</th><th class="px-2 py-2">Absents %</th>' +
+              '<th class="px-2 py-2">Confirmés %</th><th class="px-2 py-2">Annulés %</th><th class="px-2 py-2">Absents %</th><th class="px-2 py-2">Avance moy. (j)</th>' +
+              '<th class="px-2 py-2">Confirmés %</th><th class="px-2 py-2">Annulés %</th><th class="px-2 py-2">Absents %</th><th class="px-2 py-2">Avance moy. (j)</th>' +
+              '<th class="px-2 py-2">Confirmés %</th><th class="px-2 py-2">Annulés %</th><th class="px-2 py-2">Absents %</th><th class="px-2 py-2">Avance moy. (j)</th>' +
             '</tr>' +
           '</thead>' +
           '<tbody>' + lignes + '</tbody>' +

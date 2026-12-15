@@ -83,6 +83,30 @@ async function recalculerPlaces(supabase, sessionId) {
   return statuts;
 }
 
+async function lireAnnulationsCreneaux(supabase, sessions) {
+  const parSession = await Promise.all((sessions || []).map(async session => {
+    if (!session.debut_date || !["session-mardi", "session-jeudi"].includes(session.id)) return [];
+    const lignes = [];
+    const taille = 1000;
+    for (let debut = 0; ; debut += taille) {
+      const { data, error } = await supabase
+        .from("inscription_evenements")
+        .select("session_id,session_debut_date,prenom,nom,created_at")
+        .eq("session_id", session.id)
+        .eq("session_debut_date", session.debut_date)
+        .eq("type_evenement", "annulation")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(debut, debut + taille - 1);
+      if (error) throw error;
+      lignes.push(...(data || []));
+      if (!data || data.length < taille) break;
+    }
+    return lignes;
+  }));
+  return parSession.flat();
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
@@ -101,7 +125,7 @@ Deno.serve(async req => {
     if (action === "list") {
       const { data: sessions, error: sessionsError } = await supabase
         .from("sessions")
-        .select("id")
+        .select("id,debut_date")
         .order("debut_date", { ascending: true });
       if (sessionsError) throw sessionsError;
       for (const session of sessions || []) await recalculerPlaces(supabase, session.id);
@@ -111,7 +135,13 @@ Deno.serve(async req => {
         .select("id,session_id,prenom,nom,est_invite,invite_par_nom,statut,date_demande")
         .order("date_demande", { ascending: true });
       if (error) throw error;
-      return json({ inscriptions: data || [] });
+      let annulations = null;
+      try {
+        annulations = await lireAnnulationsCreneaux(supabase, sessions);
+      } catch (errorAnnulations) {
+        console.error("Lecture des annulations impossible :", errorAnnulations);
+      }
+      return json({ inscriptions: data || [], annulations });
     }
 
     if (action === "register") {

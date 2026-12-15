@@ -300,6 +300,7 @@
   let motDePasseAdminEnMemoire = '';
   let sessions = [];
   let inscriptions = [];
+  let annulationsCreneaux = null;
   let sessionInviteId = null;
   let sessionEditionId = null;
   let minuteurOuvertureH24 = null;
@@ -487,6 +488,7 @@
     try {
       const result = await appelerFonctionPublique('list');
       inscriptions = result.inscriptions || [];
+      annulationsCreneaux = Array.isArray(result.annulations) ? result.annulations : null;
       cacherErreur();
       afficherSessions();
     } catch (error) {
@@ -819,6 +821,10 @@
       const bordure = estMardi ? 'border-blue-500' : 'border-orange-500';
       const texteJour = estMardi ? 'text-blue-200' : 'text-orange-200';
       const compte = Number(session.max_capacity) || 22;
+      const annulations = (annulationsCreneaux || []).filter(event =>
+        event.session_id === session.id &&
+        new Date(event.session_debut_date).getTime() === new Date(session.debut_date).getTime()
+      );
 
       const ligne = (inscription, index, enAttente) => `
         <li class="rounded-md border px-1.5 py-1 text-[10px] leading-tight ${
@@ -849,6 +855,14 @@
             <section>
               <h4 class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-300">Attente (${attente.length})</h4>
               <ol class="grid grid-cols-2 gap-1">${attenteAffichee.map((i,n)=>ligne(i,n,true)).join('') || '<li class="text-[10px] italic text-slate-400">File vide</li>'}</ol>
+            </section>
+            <section>
+              <h4 class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-400">Annulés (${annulations.length})</h4>
+              <ol class="grid grid-cols-2 gap-1">${annulations.map(event => `
+                <li class="rounded-md border border-slate-600 bg-slate-700/40 px-1.5 py-1 text-[10px] leading-tight text-slate-400">
+                  <span class="nom-joueur font-bold">${echapper(event.prenom)} ${echapper(event.nom)}</span>
+                  <span class="mt-0.5 block text-[9px]">🕒 ${echapper(formatHorodatageCourt(event.created_at))}</span>
+                </li>`).join('') || '<li class="text-[10px] italic text-slate-400">' + (annulationsCreneaux === null ? 'Annulations indisponibles' : 'Aucune annulation') + '</li>'}</ol>
             </section>
           </div>
           ${masque ? `<p class="mt-2 text-[10px] italic text-slate-400">Affichage limité aux 30 premiers joueurs (${masque} non affiché(s)).</p>` : ''}

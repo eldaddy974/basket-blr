@@ -86,6 +86,12 @@
       }
     }
   </style>
+<style>
+  #admin-stats-table-scroll[data-single="true"] thead tr:first-child th:nth-child(4),
+  #admin-stats-table-scroll[data-single="true"] thead tr:nth-child(2) th:nth-child(n+9),
+  #admin-stats-table-scroll[data-single="true"] tbody tr td:nth-child(n+10),
+  #admin-stats-table-scroll[data-single="true"] ~ [data-vue-stats="jeudi"] { display:none !important; }
+</style>
 </head>
 
 <body class="font-sans antialiased pb-10" style="background-color:#131330">
@@ -251,7 +257,7 @@
   <div id="modal-gestion-admin" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-2 sm:p-4">
     <div class="bg-slate-800 text-slate-100 rounded-2xl w-full max-w-4xl p-4 sm:p-6 shadow-xl max-h-[94vh] overflow-y-auto">
       <div class="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 sm:-mx-6 sm:-mt-6 sm:px-6">
-        <div><h2 class="font-extrabold text-lg">Gestion admin — toute la semaine</h2><p class="text-xs text-slate-300">Mardi et jeudi</p></div>
+        <div><h2 class="font-extrabold text-lg">Gestion admin — toute la semaine</h2><p class="text-xs text-slate-300">Créneaux de la semaine</p></div>
         <button onclick="fermerGestionAdmin()" class="text-blue-300 font-bold">Fermer</button>
       </div>
       <section class="rounded-xl border border-slate-600 bg-slate-900/60 p-3 sm:p-4">
@@ -420,30 +426,22 @@
     if (horaires && !jour.includes(horaires)) {
       jour = jour ? jour + ' — ' + horaires : horaires;
     }
+    if (/^(dimanche|mercredi)\b/i.test(jour)) jour += " · Terrain extérieur à l’Étang-Salé les Bains";
     return jour || 'Créneau';
   }
 
   function sessionsLocales() {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+    const jour = new Date(Date.UTC(+p.year,+p.month-1,+p.day));
+    let recul = (jour.getUTCDay()+2)%7;
+    if (recul === 0 && +p.hour < 12) recul = 7;
+    const vendredi = new Date(jour); vendredi.setUTCDate(jour.getUTCDate()-recul);
+    const date = (offset,heure) => new Date(vendredi.getTime()+offset*86400000+(heure-4)*3600000).toISOString();
     return [
-      {
-        id: 'session-mardi',
-        nom: 'Mardi — Session 1',
-        horaires: '19h00 - 21h30',
-        debut_date: prochaineDate(2, 19, 0).toISOString(),
-        max_capacity: 22,
-        statut: 'ouvert'
-      },
-      {
-        id: 'session-jeudi',
-        nom: 'Jeudi — Session 2',
-        horaires: '19h30 - 21h30',
-        debut_date: prochaineDate(4, 19, 30).toISOString(),
-        max_capacity: 22,
-        statut: 'ouvert'
-      }
+      {id:'session-mardi',nom:'Dimanche — Session 1',horaires:'17h00 - 19h30',debut_date:date(2,17),max_capacity:22,statut:'ouvert'},
+      {id:'session-jeudi',nom:'Mercredi — Session 2',horaires:'19h00 - 21h00',debut_date:date(5,19),max_capacity:22,statut:'ouvert'}
     ];
   }
-
   async function demarrer() {
     mettreAJourProfil();
     sessions = sessionsLocales();
@@ -651,14 +649,8 @@
   }
 
   function sessionsDuCycle() {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x => [x.type,x.value]));
-    const today = new Date(Date.UTC(+p.year,+p.month-1,+p.day));
-    const dow = today.getUTCDay();
-    const lundi = new Date(today);
-    lundi.setUTCDate(lundi.getUTCDate() - ((dow+6)%7) + ((dow===5 && +p.hour>=12 || dow===6 || dow===0) ? 7 : 0));
-    const vendredi = new Date(lundi); vendredi.setUTCDate(vendredi.getUTCDate()+4);
-    const cle = d => { const q = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(d)).map(x=>[x.type,x.value])); return q.year+'-'+q.month+'-'+q.day; };
-    return sessions.filter(x => cle(x.debut_date)>=lundi.toISOString().slice(0,10) && cle(x.debut_date)<=vendredi.toISOString().slice(0,10)).sort((a,b)=>new Date(a.debut_date)-new Date(b.debut_date)).slice(0,2);
+    return [...sessions].filter(s => ['session-mardi','session-jeudi'].includes(s.id) && s.statut !== 'annulee')
+      .sort((a,b) => new Date(a.debut_date) - new Date(b.debut_date)).slice(0,2);
   }
   function afficherSessions() {
     const zoneAdmin = document.getElementById('zone-gestion-admin');
@@ -728,7 +720,7 @@
         </button>`).join('');
 
       const numero = String(session.nom || '').match(/Session\s*(\d+)/i)?.[1] || '1';
-      const bordureVote = session.id === 'session-mardi' ? 'border-blue-500' : 'border-orange-500';
+      const bordureVote = sessionsDuCycle()[0]?.id === session.id ? 'border-blue-500' : 'border-orange-500';
       const carte = document.createElement('section');
       carte.className = annulee
         ? `bg-slate-700 rounded-2xl p-4 shadow-sm border-2 border-dashed ${bordureVote} opacity-75`
@@ -1404,7 +1396,61 @@
     };
   }
 
+  const vuesStatsLieu = [
+    ['total','Toutes les sessions'], ['gymnase','Gymnase'], ['exterieur','Terrain extérieur'],
+    ['mardi','Mardi'], ['jeudi','Jeudi'], ['dimanche','Dimanche'], ['mercredi','Mercredi']
+  ];
+  let vueStatsLieu = 'total';
+  function donneesStatsLieu(resultat, vue) {
+    const dateJour = valeur => {
+      if (!valeur || !Number.isFinite(Date.parse(valeur))) return null;
+      const nom = new Intl.DateTimeFormat('en-US',{timeZone:'Indian/Reunion',weekday:'short'}).format(new Date(valeur));
+      return ({Tue:'mardi',Thu:'jeudi',Sun:'dimanche',Wed:'mercredi'})[nom] || null;
+    };
+    const dates = new Map((resultat.sessions || []).map(s => [s.id,s.debut_date]));
+    const convertir = (lignes,type) => (lignes || []).flatMap(r => {
+      const j = dateJour(r.date_creneau || r.session_debut_date || r.debut_date ||
+        (type === 'vote' ? dates.get(r.session_id) : null)) ||
+        (r.session_id === 'session-mardi' ? 'mardi' : r.session_id === 'session-jeudi' ? 'jeudi' : null);
+      const ok = j && (vue === 'total' || vue === j ||
+        (vue === 'gymnase' && ['mardi','jeudi'].includes(j)) ||
+        (vue === 'exterieur' && ['dimanche','mercredi'].includes(j)));
+      if (!ok) return [];
+      const premier = vue === 'gymnase' ? j === 'mardi' :
+        vue === 'exterieur' ? j === 'dimanche' :
+        vue === 'total' ? ['mardi','dimanche'].includes(j) : true;
+      const id = premier ? 'session-mardi' : 'session-jeudi';
+      return [{...r, session_id:id, ...(type === 'session' ? {id} : {})}];
+    });
+    return {...resultat, seasonSessionStats: convertir(resultat.seasonSessionStats,'snapshot'),
+      seasonPlayerStats: convertir(resultat.seasonPlayerStats,'snapshot'),
+      events: convertir(resultat.events,'event'), activeVotes: convertir(resultat.activeVotes,'vote'),
+      sessions: convertir(resultat.sessions,'session')};
+  }
   function afficherStatsSaisonAdmin(resultat) {
+    const brut = statsAdminData || resultat;
+    let select = document.getElementById('stats-lieu-select');
+    if (!select) {
+      const zone = document.getElementById('admin-stats-global');
+      const bloc = document.createElement('label');
+      bloc.className = 'mb-3 block text-xs font-bold text-slate-200';
+      bloc.textContent = 'Afficher les statistiques : ';
+      select = document.createElement('select');
+      select.id = 'stats-lieu-select';
+      select.className = 'mt-1 rounded-lg border border-slate-600 bg-slate-800 p-2 text-sm text-white';
+      for (const [id,nom] of vuesStatsLieu) select.add(new Option(nom,id));
+      select.value = vueStatsLieu;
+      select.addEventListener('change', () => {
+        vueStatsLieu = select.value; vueMobileStats = 'total'; afficherStatsSaisonAdmin(statsAdminData);
+      });
+      bloc.appendChild(select); zone.parentNode.insertBefore(bloc,zone);
+    }
+    const labels = ({total:['Mardi / dimanche','Jeudi / mercredi'],gymnase:['Mardi','Jeudi'],
+      exterieur:['Dimanche','Mercredi'],mardi:['Mardi',null],jeudi:['Jeudi',null],
+      dimanche:['Dimanche',null],mercredi:['Mercredi',null]})[vueStatsLieu];
+    afficherStatsVue(donneesStatsLieu(brut,vueStatsLieu), labels);
+  }
+  function afficherStatsVue(resultat, labels) {
     const zoneGlobal = document.getElementById('admin-stats-global');
     const zoneJoueurs = document.getElementById('admin-stats-joueurs');
     const global = calculerStatsGlobalesSaison(resultat);
@@ -1418,8 +1464,8 @@
       : '—';
     if (zoneGlobal) {
       const blocs = [
-        ['Mardi', global.mardi, 'border-blue-700'],
-        ['Jeudi', global.jeudi, 'border-orange-700'],
+        [labels[0], global.mardi, 'border-blue-700'],
+        ...(labels[1] ? [[labels[1], global.jeudi, 'border-orange-700']] : []),
         ['Total saison', global.total, 'border-emerald-700']
       ];
       const avertissement = global.officiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · créneaux actuels seulement; non inclus au cumul de saison.</p>';
@@ -1502,23 +1548,23 @@
     const avertissementJoueurs = releveOfficiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · données des créneaux actuels seulement; non incluses au cumul saisonnier.</p>';
     zoneJoueurs.innerHTML = avertissementJoueurs +
       '<p class="mb-2 text-[10px] text-slate-400">Avance moyenne entre le vote initial et le début du créneau, en jours décimaux. Les votes ensuite annulés ou mis en attente restent inclus.</p>' +
-      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Première séance comptabilisée : mardi 10 novembre 2026. Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Mardi et jeudi : taux sur le nombre de séances relevées de chaque jour. L’avance moyenne globale est la moyenne des deux avances moyennes journalières. Le classeur téléchargé conserve les nombres bruts.</p>' +
+      '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Première séance comptabilisée : mardi 10 novembre 2026. Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Chaque catégorie utilise son propre nombre de séances relevées. Le classeur téléchargé conserve les nombres bruts.</p>' +
       '<div class="mb-2 sm:hidden">' +
         '<p class="mb-1 text-[10px] text-slate-400">Choisis une période pour voir ses indicateurs sans défilement horizontal.</p>' +
         '<div class="grid grid-cols-3 gap-1" role="group" aria-label="Période des statistiques">' +
           '<button type="button" data-vue-stats="total" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Total saison</button>' +
-          '<button type="button" data-vue-stats="mardi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Mardi</button>' +
-          '<button type="button" data-vue-stats="jeudi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Jeudi</button>' +
+          '<button type="button" data-vue-stats="mardi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">' + labels[0] + '</button>' +
+          '<button type="button" data-vue-stats="jeudi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">' + (labels[1] || 'Autre') + '</button>' +
         '</div>' +
       '</div>' +
-      '<div id="admin-stats-table-scroll" data-vue="' + vueMobileStats + '" class="overflow-x-auto rounded-lg border border-slate-700" style="-webkit-overflow-scrolling:touch">' +
+      '<div id="admin-stats-table-scroll" data-vue="' + vueMobileStats + '" class="overflow-x-auto rounded-lg border border-slate-700" data-single="' + (!labels[1]) + '" style="-webkit-overflow-scrolling:touch">' +
         '<table class="admin-stats-table w-full text-[10px] text-slate-200">' +
           '<thead>' +
             '<tr class="bg-slate-800 text-[10px] uppercase">' +
               '<th rowspan="2" class="sticky left-0 z-20 min-w-[105px] bg-slate-800 px-2 py-2 text-left">Joueur</th>' +
               '<th colspan="4" class="px-2 py-2 text-emerald-200">Total saison (%)</th>' +
-              '<th colspan="4" class="px-2 py-2 text-blue-200">Mardi</th>' +
-              '<th colspan="4" class="px-2 py-2 text-orange-200">Jeudi</th>' +
+              '<th colspan="4" class="px-2 py-2 text-blue-200">' + labels[0] + '</th>' +
+              '<th colspan="4" class="px-2 py-2 text-orange-200">' + (labels[1] || '') + '</th>' +
             '</tr>' +
             '<tr class="bg-slate-900 text-slate-300">' +
               '<th class="px-2 py-2 text-emerald-200">Confirmés %</th><th class="px-2 py-2 text-amber-200">Annulés %</th><th class="px-2 py-2 text-orange-200">Absents %</th><th class="px-2 py-2 text-blue-200">Avance moy. (j)</th>' +
@@ -1593,120 +1639,33 @@
 
   function exporterStatsXLSX() {
     if (!statsAdminData) return;
-    if (!window.XLSX) {
-      alert('Le module de classeur est indisponible. Recharge la page puis réessaie.');
-      return;
-    }
-    const relevesCreneaux = (statsAdminData.seasonSessionStats || []).filter(captureDepuisLancementStats);
-    const relevesJoueurs = (statsAdminData.seasonPlayerStats || []).filter(captureDepuisLancementStats);
-    const officiel = relevesCreneaux.length > 0;
-    const lignesJoueurs = relevesJoueurs.length ? relevesJoueurs : apercuStatsVotesActuels(statsAdminData);
-    const absences = calculerAbsencesSaison(statsAdminData);
-    const votesDelai = calculerDelaisVotesSaison(statsAdminData);
-    const joueurs = calculerStatsSaisonJoueurs(lignesJoueurs, absences, votesDelai);
-    const global = calculerStatsGlobalesSaison(statsAdminData);
-
-    const rowsCreneaux = [['Créneau','Indicateur','Valeur']];
-    for (const [nom, stats] of [['Mardi',global.mardi],['Jeudi',global.jeudi],['Total saison',global.total]]) {
-      rowsCreneaux.push([nom,'Séances relevées',stats.seances]);
-      rowsCreneaux.push([nom,'Confirmés cumulés',stats.confirmes]);
-      rowsCreneaux.push([nom,'Annulations cumulées',stats.annulations]);
-      rowsCreneaux.push([nom,'Absences signalées',stats.absences]);
-      rowsCreneaux.push([nom,'Moyenne confirmés / séance',Number(stats.moyConfirmes.toFixed(1))]);
-      rowsCreneaux.push([nom,'Moyenne annulations / séance',Number(stats.moyAnnulations.toFixed(1))]);
-      rowsCreneaux.push([nom,'Moyenne absences / séance',Number(stats.moyAbsences.toFixed(1))]);
-    }
-
-    const rowsJoueurs = [[
-      'Joueur',
-      'Mar · conf.','Mar · annul.','Mar · abs.','Mar · avance (j)',
-      'Jeu · conf.','Jeu · annul.','Jeu · abs.','Jeu · avance (j)',
-      'Total · conf.','Total · annul.','Total · abs.'
-    ]];
-    for (const joueur of joueurs) {
-      rowsJoueurs.push([
-        [joueur.nom, joueur.prenom].filter(Boolean).join(' '),
-        joueur.mardi.confirmes, joueur.mardi.annulations, joueur.mardi.absences,
-        joueur.mardi.delaiNb ? Number((joueur.mardi.delaiSomme / joueur.mardi.delaiNb).toFixed(1)) : '',
-        joueur.jeudi.confirmes, joueur.jeudi.annulations, joueur.jeudi.absences,
-        joueur.jeudi.delaiNb ? Number((joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb).toFixed(1)) : '',
-        joueur.mardi.confirmes + joueur.jeudi.confirmes,
-        joueur.mardi.annulations + joueur.jeudi.annulations,
-        joueur.mardi.absences + joueur.jeudi.absences
-      ]);
-    }
-
-    const rowsJoueursTaux = [[
-      'Joueur',
-      'Total conf. %','Total annul. %','Total abs. %','Avance moy. (j)',
-      'Mar conf. %','Mar annul. %','Mar abs. %','Avance moy. (j)',
-      'Jeu conf. %','Jeu annul. %','Jeu abs. %','Avance moy. (j)'
-    ]];
-    const taux = (valeur, seances) => seances > 0 ? valeur / seances : '';
-    for (const joueur of joueurs) {
-      const delais = [
-        joueur.mardi.delaiNb ? joueur.mardi.delaiSomme / joueur.mardi.delaiNb : null,
-        joueur.jeudi.delaiNb ? joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb : null
-      ].filter(valeur => Number.isFinite(valeur));
-      rowsJoueursTaux.push([
-        [joueur.nom, joueur.prenom].filter(Boolean).join(' '),
-        taux(joueur.mardi.confirmes + joueur.jeudi.confirmes, global.total.seances),
-        taux(joueur.mardi.annulations + joueur.jeudi.annulations, global.total.seances),
-        taux(joueur.mardi.absences + joueur.jeudi.absences, global.total.seances),
-        delais.length ? Number((delais.reduce((somme, valeur) => somme + valeur, 0) / delais.length).toFixed(1)) : '',
-        taux(joueur.mardi.confirmes, global.mardi.seances),
-        taux(joueur.mardi.annulations, global.mardi.seances),
-        taux(joueur.mardi.absences, global.mardi.seances),
-        joueur.mardi.delaiNb ? Number((joueur.mardi.delaiSomme / joueur.mardi.delaiNb).toFixed(1)) : '',
-        taux(joueur.jeudi.confirmes, global.jeudi.seances),
-        taux(joueur.jeudi.annulations, global.jeudi.seances),
-        taux(joueur.jeudi.absences, global.jeudi.seances),
-        joueur.jeudi.delaiNb ? Number((joueur.jeudi.delaiSomme / joueur.jeudi.delaiNb).toFixed(1)) : ''
-      ]);
-    }
-
+    if (!window.XLSX) return alert('Le module de classeur est indisponible. Recharge la page puis réessaie.');
     const classeur = XLSX.utils.book_new();
-    const feuilleJoueursTaux = XLSX.utils.aoa_to_sheet(rowsJoueursTaux);
-    feuilleJoueursTaux['!cols'] = [
-      { wch: 24 },
-      { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 14 },
-      { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 14 },
-      { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 14 }
-    ];
-    feuilleJoueursTaux['!rows'] = [{ hpt: 28 }];
-    feuilleJoueursTaux['!autofilter'] = { ref: 'A1:M' + rowsJoueursTaux.length };
-    for (let ligne = 2; ligne <= rowsJoueursTaux.length; ligne++) {
-      for (const colonne of ['B','C','D','F','G','H','J','K','L']) {
-        const cellule = feuilleJoueursTaux[colonne + ligne];
-        if (cellule) cellule.z = '0%';
+    const resume = [['Catégorie','Séances','Confirmés','Annulations','Absences','Moy. confirmés','Moy. annulations','Moy. absences']];
+    for (const [vue,nom] of vuesStatsLieu) {
+      const d = donneesStatsLieu(statsAdminData,vue);
+      const global = calculerStatsGlobalesSaison(d);
+      const absences = calculerAbsencesSaison(d);
+      const delais = calculerDelaisVotesSaison(d);
+      const releves = (d.seasonPlayerStats || []).filter(captureDepuisLancementStats);
+      const joueurs = calculerStatsSaisonJoueurs(releves.length ? releves : apercuStatsVotesActuels(d),absences,delais);
+      const g = global.total;
+      resume.push([nom,g.seances,g.confirmes,g.annulations,g.absences,g.moyConfirmes,g.moyAnnulations,g.moyAbsences]);
+      const rows = [['Joueur','Confirmés','Annulations','Absences','Confirmés %','Annulations %','Absences %','Avance moyenne (j)']];
+      for (const j of joueurs) {
+        const c = j.mardi.confirmes + j.jeudi.confirmes, a = j.mardi.annulations + j.jeudi.annulations,
+          n = j.mardi.absences + j.jeudi.absences, nb = j.mardi.delaiNb + j.jeudi.delaiNb;
+        rows.push([[j.nom,j.prenom].filter(Boolean).join(' '),c,a,n,
+          g.seances ? c/g.seances : '',g.seances ? a/g.seances : '',g.seances ? n/g.seances : '',
+          nb ? (j.mardi.delaiSomme+j.jeudi.delaiSomme)/nb : '']);
       }
-      for (const colonne of ['E','I','M']) {
-        const cellule = feuilleJoueursTaux[colonne + ligne];
-        if (cellule && typeof cellule.v === 'number') cellule.z = '0.0';
-      }
+      const feuille = XLSX.utils.aoa_to_sheet(rows);
+      for (let i=2;i<=rows.length;i++) for (const col of ['E','F','G']) if(feuille[col+i]) feuille[col+i].z='0%';
+      feuille['!autofilter']={ref:'A1:H'+rows.length};
+      XLSX.utils.book_append_sheet(classeur,feuille,nom.slice(0,31));
     }
-
-    const feuilleCreneaux = XLSX.utils.aoa_to_sheet(rowsCreneaux);
-    feuilleCreneaux['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 12 }];
-    feuilleCreneaux['!rows'] = [{ hpt: 24 }];
-    feuilleCreneaux['!autofilter'] = { ref: 'A1:C' + rowsCreneaux.length };
-
-    const feuilleJoueurs = XLSX.utils.aoa_to_sheet(rowsJoueurs);
-    feuilleJoueurs['!cols'] = [
-      { wch: 24 },
-      { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 15 },
-      { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 15 },
-      { wch: 12 }, { wch: 12 }, { wch: 10 }
-    ];
-    feuilleJoueurs['!rows'] = [{ hpt: 28 }];
-    feuilleJoueurs['!autofilter'] = { ref: 'A1:L' + rowsJoueurs.length };
-
-    XLSX.utils.book_append_sheet(classeur, feuilleJoueursTaux, officiel ? 'Joueurs' : 'Joueurs test');
-    XLSX.utils.book_append_sheet(classeur, feuilleCreneaux, officiel ? 'Créneaux' : 'Créneaux test');
-    XLSX.utils.book_append_sheet(classeur, feuilleJoueurs, officiel ? 'Joueurs bruts' : 'Joueurs bruts test');
-    const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Indian/Reunion' });
-    const type = officiel ? 'saison' : 'apercu-test';
-    XLSX.writeFile(classeur, 'stats-blr-google-sheets-' + type + '-' + (statsAdminData.season || '') + '-' + date + '.xlsx');
+    XLSX.utils.book_append_sheet(classeur,XLSX.utils.aoa_to_sheet(resume),'Résumé');
+    XLSX.writeFile(classeur,'stats-blr-'+(statsAdminData.season || '')+'.xlsx');
   }
 
   function ouvrirEdition(sessionId) {

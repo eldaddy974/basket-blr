@@ -114,7 +114,7 @@
 
   <div id="message-erreur" class="hidden m-4 rounded-xl border border-red-800 bg-red-950 p-4 text-sm font-semibold text-red-200"></div>
 
-  <main id="sessions-container" class="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 items-start gap-3 p-3"></main>
+  <main id="sessions-container" class="max-w-6xl mx-auto grid grid-cols-2 items-stretch gap-2 sm:gap-3 p-2 sm:p-3"></main>
   <section id="zone-gestion-admin" class="hidden max-w-6xl mx-auto px-3 mt-1"><button onclick="ouvrirGestionAdmin()" class="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-sm font-extrabold text-slate-100 shadow hover:bg-slate-700">⚙ Gestion admin — toute la semaine</button></section>
 
   <section id="recap-container" class="max-w-6xl mx-auto px-3 mt-3">
@@ -723,24 +723,24 @@
       const bordureVote = sessionsDuCycle()[0]?.id === session.id ? 'border-blue-500' : 'border-orange-500';
       const carte = document.createElement('section');
       carte.className = annulee
-        ? `bg-slate-700 rounded-2xl p-4 shadow-sm border-2 border-dashed ${bordureVote} opacity-75`
-        : `bg-slate-800 rounded-2xl p-4 shadow-sm border-2 border-dashed ${bordureVote}`;
+        ? `bg-slate-700 rounded-2xl p-2.5 sm:p-4 flex-1 min-w-0 shadow-sm border-2 border-dashed ${bordureVote} opacity-75`
+        : `bg-slate-800 rounded-2xl p-2.5 sm:p-4 flex-1 min-w-0 shadow-sm border-2 border-dashed ${bordureVote}`;
 
       carte.innerHTML = `
-        <div class="mb-3 space-y-2">
-          <h2 class="text-xl font-extrabold leading-tight ${annulee ? 'text-slate-300' : 'text-slate-100'}">
+        <div class="mb-2 space-y-1.5 sm:mb-3 sm:space-y-2">
+          <h2 class="text-base sm:text-xl font-extrabold leading-tight ${annulee ? 'text-slate-300' : 'text-slate-100'}">
             ${echapper(new Date(session.debut_date).toLocaleDateString('fr-FR', {weekday:'long', timeZone:'Indian/Reunion'}).replace(/^./, c => c.toLocaleUpperCase('fr-FR')))}
           </h2>
-          <p class="text-lg font-bold leading-snug text-slate-100">
+          <p class="text-sm sm:text-lg font-bold leading-snug text-slate-100">
             <time datetime="${echapper(session.debut_date)}">${echapper(String(session.horaires || '').replace(/\s*-\s*/g,' – '))}</time>
           </p>
-          <p class="text-sm text-slate-300">
+          <p class="text-xs sm:text-sm text-slate-300">
             ${echapper(new Date(session.debut_date).toLocaleDateString('fr-FR', {day:'numeric', month:'long', timeZone:'Indian/Reunion'}))}
           </p>
-          ${/^(dimanche|mercredi)\b/i.test(String(session.nom || '')) ? '<p class="rounded-lg bg-slate-700/70 px-3 py-2 text-sm font-semibold leading-snug text-slate-100">📍 Terrain extérieur à l’Étang-Salé les Bains</p>' : ''}
+          ${/^(dimanche|mercredi)\b/i.test(String(session.nom || '')) ? '<p class="rounded-lg bg-slate-700/70 px-2 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-semibold leading-snug text-slate-100">📍 Terrain extérieur à l’Étang-Salé les Bains</p>' : ''}
           <div>
             ${annulee
-              ? '<span class="inline-block bg-slate-600 text-white font-bold text-xs px-3 py-1 rounded-full">ANNULÉE</span>'
+              ? '<span class="inline-block bg-slate-600 text-white font-bold text-[11px] sm:text-xs px-2 py-1 rounded-full">ANNULÉE</span>'
               : estPassee
                 ? '<span class="inline-block bg-slate-600 text-white font-bold text-xs px-3 py-1 rounded-full">TERMINÉE</span>'
                 : `<span class="inline-block bg-emerald-900 text-emerald-200 font-bold text-xs px-3 py-1 rounded-full">${confirmes.length} / ${capacite} places confirmées</span>`}
@@ -758,7 +758,7 @@
           </div>` : ''}
 
         ${!annulee && !estPassee ? `
-          <div class="flex gap-2 mt-3">
+          <div class="flex flex-col sm:flex-row gap-2 mt-3">
             ${boutonVote}
             ${profil.prenom && profil.nom ? `
               <button onclick="ouvrirInvite('${echapper(session.id)}')"

@@ -809,11 +809,9 @@
         weekday: 'long', day: '2-digit', month: 'long',
         timeZone: 'Indian/Reunion'
       }).format(new Date(session.debut_date));
-      const estMardi = new Intl.DateTimeFormat('en-US', {
-        weekday: 'long', timeZone: 'Indian/Reunion'
-      }).format(new Date(session.debut_date)) === 'Tuesday';
-      const bordure = estMardi ? 'border-blue-500' : 'border-orange-500';
-      const texteJour = estMardi ? 'text-blue-200' : 'text-orange-200';
+      const premierCreneau = sessionsDuCycle()[0]?.id === session.id;
+      const bordure = premierCreneau ? 'border-blue-500' : 'border-orange-500';
+      const texteJour = premierCreneau ? 'text-blue-200' : 'text-orange-200';
       const compte = Number(session.max_capacity) || 22;
       const annulations = (annulationsCreneaux || []).filter(event =>
         event.session_id === session.id &&

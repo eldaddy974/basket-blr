@@ -728,7 +728,7 @@
 
       carte.innerHTML = `
         <div class="mb-2 space-y-1.5 sm:mb-3 sm:space-y-2">
-          ${annulee ? '<p class="rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black tracking-wide text-white sm:text-xl" role="status">ANNULÉE</p>' : ''}
+          ${annulee ? '<p class="rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black tracking-wide text-white sm:text-xl" role="status">SESSION ANNULÉE</p>' : ''}
           <div class="${annulee ? 'line-through decoration-2 decoration-red-400 opacity-75' : ''}">
           <h2 class="text-base sm:text-xl font-extrabold leading-tight ${annulee ? 'text-slate-300' : 'text-slate-100'}">
             ${echapper(new Date(session.debut_date).toLocaleDateString('fr-FR', {weekday:'long', timeZone:'Indian/Reunion'}).replace(/^./, c => c.toLocaleUpperCase('fr-FR')))}
@@ -832,7 +832,7 @@
 
       return `
         <article class="min-w-0 overflow-hidden rounded-xl border-2 ${bordure} bg-slate-800 p-2 shadow-sm">
-          ${session.statut === 'annulee' ? '<p class="mb-2 rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black text-white" role="status">ANNULÉE</p>' : ''}
+          ${session.statut === 'annulee' ? '<p class="mb-2 rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black text-white" role="status">SESSION ANNULÉE</p>' : ''}
           <header class="mb-2 border-b border-slate-600 pb-1.5 ${session.statut === 'annulee' ? 'line-through decoration-2 decoration-red-400 opacity-75' : ''}">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <h3 class="text-xs font-extrabold ${texteJour}">${echapper(jour.charAt(0).toLocaleUpperCase('fr-FR') + jour.slice(1))} — ${echapper(libelleSession(session).replace(/^.*?\s+—\s+/, ''))}</h3>

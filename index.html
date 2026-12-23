@@ -649,7 +649,7 @@
   }
 
   function sessionsDuCycle() {
-    return [...sessions].filter(s => ['session-mardi','session-jeudi'].includes(s.id) && s.statut !== 'annulee')
+    return [...sessions].filter(s => ['session-mardi','session-jeudi'].includes(s.id))
       .sort((a,b) => new Date(a.debut_date) - new Date(b.debut_date)).slice(0,2);
   }
   function afficherSessions() {
@@ -728,6 +728,8 @@
 
       carte.innerHTML = `
         <div class="mb-2 space-y-1.5 sm:mb-3 sm:space-y-2">
+          ${annulee ? '<p class="rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black tracking-wide text-white sm:text-xl" role="status">ANNULÉE</p>' : ''}
+          <div class="${annulee ? 'line-through decoration-2 decoration-red-400 opacity-75' : ''}">
           <h2 class="text-base sm:text-xl font-extrabold leading-tight ${annulee ? 'text-slate-300' : 'text-slate-100'}">
             ${echapper(new Date(session.debut_date).toLocaleDateString('fr-FR', {weekday:'long', timeZone:'Indian/Reunion'}).replace(/^./, c => c.toLocaleUpperCase('fr-FR')))}
           </h2>
@@ -738,9 +740,10 @@
             ${echapper(new Date(session.debut_date).toLocaleDateString('fr-FR', {day:'numeric', month:'long', timeZone:'Indian/Reunion'}))}
           </p>
           ${/^(dimanche|mercredi)\b/i.test(String(session.nom || '')) ? '<p class="rounded-lg bg-slate-700/70 px-2 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-semibold leading-snug text-slate-100">📍 Terrain extérieur à l’Étang-Salé les Bains</p>' : ''}
+          </div>
           <div>
             ${annulee
-              ? '<span class="inline-block bg-slate-600 text-white font-bold text-[11px] sm:text-xs px-2 py-1 rounded-full">ANNULÉE</span>'
+              ? ''
               : estPassee
                 ? '<span class="inline-block bg-slate-600 text-white font-bold text-xs px-3 py-1 rounded-full">TERMINÉE</span>'
                 : `<span class="inline-block bg-emerald-900 text-emerald-200 font-bold text-xs px-3 py-1 rounded-full">${confirmes.length} / ${capacite} places confirmées</span>`}
@@ -786,7 +789,7 @@
     if (!section || !listes || !miseAJour) return;
 
     const maintenant = Date.now();
-    const prochains = sessionsDuCycle().filter(s => s.statut !== 'annulee');
+    const prochains = sessionsDuCycle();
 
     miseAJour.textContent = 'Actualisé à ' + new Intl.DateTimeFormat('fr-FR', {hour:'2-digit',minute:'2-digit',timeZone:'Indian/Reunion'}).format(new Date()) + ' · remise à zéro vendredi à 12:00 · actualisation toutes les 15 s';
 
@@ -829,7 +832,8 @@
 
       return `
         <article class="min-w-0 overflow-hidden rounded-xl border-2 ${bordure} bg-slate-800 p-2 shadow-sm">
-          <header class="mb-2 border-b border-slate-600 pb-1.5">
+          ${session.statut === 'annulee' ? '<p class="mb-2 rounded-lg bg-red-700 px-2 py-2 text-center text-base font-black text-white" role="status">ANNULÉE</p>' : ''}
+          <header class="mb-2 border-b border-slate-600 pb-1.5 ${session.statut === 'annulee' ? 'line-through decoration-2 decoration-red-400 opacity-75' : ''}">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <h3 class="text-xs font-extrabold ${texteJour}">${echapper(jour.charAt(0).toLocaleUpperCase('fr-FR') + jour.slice(1))} — ${echapper(libelleSession(session).replace(/^.*?\s+—\s+/, ''))}</h3>
               <span class="rounded-full bg-emerald-900 px-2 py-1 text-xs font-extrabold text-emerald-200">${confirmes.length} / ${compte} places confirmées</span>

@@ -281,7 +281,7 @@
           <span id="admin-lignes-masquees-etat" class="text-[10px] text-slate-400"></span>
         </div>
         <div id="admin-stats-joueurs" class="mt-2"></div>
-        <p class="mt-3 text-[11px] leading-relaxed text-slate-400">Les statistiques commencent le dimanche 8 novembre 2026 à 18 h (heure de La Réunion) ; les votes de test antérieurs sont exclus. Le relevé est capturé chaque vendredi à 9 h 50 avant la remise à zéro de midi. Les confirmations sont des réservations, pas un pointage de présence ; les absences sont signalées manuellement par un admin après le créneau. Les invités sont comptés sous le nom renseigné.</p>
+        <p class="mt-3 text-[11px] leading-relaxed text-slate-400">Les statistiques commencent le dimanche 8 novembre 2026 à 18 h (heure de La Réunion) ; les votes de test antérieurs sont exclus. Le relevé est capturé chaque jeudi à 12 h avant la remise à zéro des inscriptions. Les confirmations sont des réservations, pas un pointage de présence ; les absences sont signalées manuellement par un admin après le créneau. Les invités sont comptés sous le nom renseigné.</p>
         <button id="admin-stats-export" onclick="exporterStatsXLSX()" disabled class="w-full mt-3 bg-blue-600 disabled:bg-slate-700 disabled:text-slate-400 text-white font-bold py-3 rounded-xl text-sm">Télécharger le classeur pour Google Sheets (.xlsx)</button>
         <p class="mt-1 text-[10px] text-slate-400">Deux onglets : Créneaux (totaux et moyennes) et Joueurs. Compatible avec l’application Google Sheets.</p>
       </section>
@@ -433,13 +433,13 @@
   function sessionsLocales() {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
     const jour = new Date(Date.UTC(+p.year,+p.month-1,+p.day));
-    let recul = (jour.getUTCDay()+2)%7;
+    let recul = (jour.getUTCDay()+3)%7;
     if (recul === 0 && +p.hour < 12) recul = 7;
-    const vendredi = new Date(jour); vendredi.setUTCDate(jour.getUTCDate()-recul);
-    const date = (offset,heure) => new Date(vendredi.getTime()+offset*86400000+(heure-4)*3600000).toISOString();
+    const jeudi = new Date(jour); jeudi.setUTCDate(jour.getUTCDate()-recul);
+    const date = (offset,heure) => new Date(jeudi.getTime()+offset*86400000+(heure-4)*3600000).toISOString();
     return [
-      {id:'session-mardi',nom:'Dimanche — Session 1',horaires:'17h00 - 19h30',debut_date:date(2,17),max_capacity:22,statut:'ouvert'},
-      {id:'session-jeudi',nom:'Mercredi — Session 2',horaires:'19h00 - 21h00',debut_date:date(5,19),max_capacity:22,statut:'ouvert'}
+      {id:'session-mardi',nom:'Dimanche — Session 1',horaires:'17h00 - 19h30',debut_date:date(3,17),max_capacity:22,statut:'ouvert'},
+      {id:'session-jeudi',nom:'Mercredi — Session 2',horaires:'19h00 - 21h00',debut_date:date(6,19),max_capacity:22,statut:'ouvert'}
     ];
   }
   async function demarrer() {
@@ -775,7 +775,7 @@
 
       `;
 
-      if (estPassee && !annulee) carte.insertAdjacentHTML('beforeend', '<p class="mt-3 text-[11px] text-slate-300">Créneau passé — inscriptions conservées jusqu’à la remise à zéro du vendredi à midi.</p>');
+      if (estPassee && !annulee) carte.insertAdjacentHTML('beforeend', '<p class="mt-3 text-[11px] text-slate-300">Créneau passé — inscriptions conservées jusqu’à la remise à zéro du jeudi à midi.</p>');
       colonne.appendChild(carte);
       container.appendChild(colonne);
     });
@@ -791,7 +791,7 @@
     const maintenant = Date.now();
     const prochains = sessionsDuCycle();
 
-    miseAJour.textContent = 'Actualisé à ' + new Intl.DateTimeFormat('fr-FR', {hour:'2-digit',minute:'2-digit',timeZone:'Indian/Reunion'}).format(new Date()) + ' · remise à zéro vendredi à 12:00 · actualisation toutes les 15 s';
+    miseAJour.textContent = 'Actualisé à ' + new Intl.DateTimeFormat('fr-FR', {hour:'2-digit',minute:'2-digit',timeZone:'Indian/Reunion'}).format(new Date()) + ' · remise à zéro jeudi après 12:00 · actualisation toutes les 15 s';
 
     if (!prochains.length) {
       listes.innerHTML = '<p class="rounded-xl border border-slate-700 bg-slate-800 p-4 text-sm text-slate-300">Aucun créneau à venir.</p>';
@@ -1005,7 +1005,7 @@
       afficherVotesAdmin(resultat);
       afficherStatsSaisonAdmin(resultat);
       messageVotes.textContent = 'Votes confirmés et en attente des créneaux actuels.';
-      messageStats.textContent = 'Statistiques comptabilisées depuis le dim. 8 nov. à 18 h · relevé chaque vendredi à 9 h 50 (heure de La Réunion).';
+      messageStats.textContent = 'Statistiques comptabilisées depuis le dim. 8 nov. à 18 h · relevé chaque jeudi à 12 h (heure de La Réunion).';
       document.getElementById('admin-stats-export').disabled = false;
     } catch (error) {
       messageVotes.textContent = 'Impossible de charger les votes : ' + (error.message || error);

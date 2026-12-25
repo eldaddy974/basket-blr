@@ -319,6 +319,9 @@ Deno.serve(async (req: Request) => {
       if (sessionsError) throw sessionsError;
       if (playerStatsError) throw playerStatsError;
       if (sessionStatsError) throw sessionStatsError;
+      const { data: cancellationReasons, error: reasonsError } = await supabaseAdmin
+        .from("annulations_sessions").select("*").order("date_creneau", { ascending: false });
+      if (reasonsError) throw reasonsError;
 
       const actifs = activeVotes || [];
       const actifsParId = new Set(actifs.map(vote => String(vote.id)));
@@ -361,6 +364,7 @@ Deno.serve(async (req: Request) => {
         season,
         seasonPlayerStats: seasonPlayerStats || [],
         seasonSessionStats: seasonSessionStats || [],
+        cancellationReasons: cancellationReasons || [],
         generatedAt: new Date().toISOString(),
       }, 200);
     }
@@ -514,28 +518,34 @@ Deno.serve(async (req: Request) => {
     if (action === "set_session_status") {
       const sessionId = body?.sessionId;
       const statut = body?.statut;
-
-      if (!["session-mardi", "session-jeudi"].includes(sessionId)) {
-        return reponseJson({ error: "Identifiant de session invalide." }, 400);
+      const date = body?.date_creneau;
+      const motif = body?.motif || null;
+      const detail = typeof body?.detail === "string" ? body.detail.trim() : null;
+      if (!["session-mardi","session-jeudi"].includes(sessionId) ||
+          !["ouvert","annulee"].includes(statut) || typeof date !== "string" || !Number.isFinite(Date.parse(date)) ||
+          (statut === "annulee" && (!["mauvais_temps","pas_assez_joueurs","autre"].includes(motif) ||
+           (motif === "autre" && !detail) || (detail?.length || 0) > 500))) {
+        return reponseJson({ error: "Session ou motif invalide." }, 400);
       }
+      const { error } = await supabaseAdmin.rpc("modifier_statut_session_avec_motif", {
+        p_id: sessionId, p_date: date, p_statut: statut, p_motif: motif, p_detail: detail
+      });
+      if (error) return reponseJson({ error: error.message }, 400);
+      return reponseJson({ authorized: true }, 200);
+    }
 
-      if (!["ouvert", "annulee"].includes(statut)) {
-        return reponseJson({ error: "Statut de session invalide." }, 400);
+    if (action === "update_cancellation_reason") {
+      const { sessionId, date_creneau: date, motif } = body || {};
+      const detail = typeof body?.detail === "string" ? body.detail.trim() : null;
+      if (!["session-mardi","session-jeudi"].includes(sessionId) || typeof date !== "string" ||
+          !Number.isFinite(Date.parse(date)) || !["mauvais_temps","pas_assez_joueurs","autre"].includes(motif) ||
+          (motif === "autre" && !detail) || (detail?.length || 0) > 500) {
+        return reponseJson({ error: "Motif invalide." }, 400);
       }
-
-      const { data, error } = await supabaseAdmin
-        .from("sessions")
-        .update({ statut })
-        .eq("id", sessionId)
-        .select("id, statut")
-        .single();
-
-      if (error) {
-        console.error("Erreur mise à jour statut session :", error);
-        return reponseJson({ error: error.message }, 400);
-      }
-
-      return reponseJson({ authorized: true, session: data }, 200);
+      const { data, error } = await supabaseAdmin.from("annulations_sessions")
+        .update({ motif, detail }).eq("session_id",sessionId).eq("date_creneau",date).select("session_id").maybeSingle();
+      if (error || !data) return reponseJson({ error: error?.message || "Annulation introuvable." }, 400);
+      return reponseJson({ authorized: true }, 200);
     }
 
     if (action === "update_session") {

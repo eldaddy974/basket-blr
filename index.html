@@ -92,6 +92,11 @@
   #admin-stats-table-scroll[data-single="true"] tbody tr td:nth-child(n+10),
   #admin-stats-table-scroll[data-single="true"] ~ [data-vue-stats="jeudi"] { display:none !important; }
 </style>
+<style>
+    #admin-stats-table-scroll[data-total-only="true"] thead tr:first-child th:nth-child(n+3),
+    #admin-stats-table-scroll[data-total-only="true"] thead tr:nth-child(2) th:nth-child(n+5),
+    #admin-stats-table-scroll[data-total-only="true"] tbody tr td:nth-child(n+6) { display:none !important; }
+  </style>
 </head>
 
 <body class="font-sans antialiased pb-10" style="background-color:#131330">
@@ -1401,8 +1406,7 @@
   }
 
   const vuesStatsLieu = [
-    ['total','Toutes les sessions'], ['gymnase','Gymnase'], ['exterieur','Terrain extérieur'],
-    ['mardi','Mardi'], ['jeudi','Jeudi'], ['dimanche','Dimanche'], ['mercredi','Mercredi']
+    ['total','Toutes les sessions'], ['mardi','Mardi'], ['jeudi','Jeudi'], ['dimanche','Dimanche'], ['mercredi','Mercredi']
   ];
   let vueStatsLieu = 'total';
   function donneesStatsLieu(resultat, vue) {
@@ -1449,12 +1453,16 @@
       });
       bloc.appendChild(select); zone.parentNode.insertBefore(bloc,zone);
     }
-    const labels = ({total:['Mardi / dimanche','Jeudi / mercredi'],gymnase:['Mardi','Jeudi'],
-      exterieur:['Dimanche','Mercredi'],mardi:['Mardi',null],jeudi:['Jeudi',null],
-      dimanche:['Dimanche',null],mercredi:['Mercredi',null]})[vueStatsLieu];
-    afficherStatsVue(donneesStatsLieu(brut,vueStatsLieu), labels);
+    const noms = {mardi:'Mardi',jeudi:'Jeudi',dimanche:'Dimanche',mercredi:'Mercredi'};
+    const labels = [noms[vueStatsLieu] || 'Toutes les sessions',null];
+    const blocs = ['mardi','jeudi','dimanche','mercredi'].map((jour,i) =>
+      [noms[jour], calculerStatsGlobalesSaison(donneesStatsLieu(brut,jour)).total,
+       ['border-blue-700','border-orange-700','border-blue-700','border-orange-700'][i]]);
+    blocs.push(['Total saison',calculerStatsGlobalesSaison(donneesStatsLieu(brut,'total')).total,'border-emerald-700']);
+    afficherStatsVue(donneesStatsLieu(brut,vueStatsLieu), labels, blocs);
+    afficherMotifsAnnulations(brut.cancellationReasons || []);
   }
-  function afficherStatsVue(resultat, labels) {
+  function afficherStatsVue(resultat, labels, blocs) {
     const zoneGlobal = document.getElementById('admin-stats-global');
     const zoneJoueurs = document.getElementById('admin-stats-joueurs');
     const global = calculerStatsGlobalesSaison(resultat);
@@ -1467,11 +1475,7 @@
       ? (100 * (Number(valeur) || 0) / nombreSeances).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' %'
       : '—';
     if (zoneGlobal) {
-      const blocs = [
-        [labels[0], global.mardi, 'border-blue-700'],
-        ...(labels[1] ? [[labels[1], global.jeudi, 'border-orange-700']] : []),
-        ['Total saison', global.total, 'border-emerald-700']
-      ];
+      // Les blocs sont calculés séparément pour chaque jour.
       const avertissement = global.officiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · créneaux actuels seulement; non inclus au cumul de saison.</p>';
       zoneGlobal.innerHTML = avertissement + blocs.map(([titre, stats, bordure]) =>
         '<article class="rounded-lg border ' + bordure + ' bg-slate-800/70 p-2">' +
@@ -1553,7 +1557,7 @@
     zoneJoueurs.innerHTML = avertissementJoueurs +
       '<p class="mb-2 text-[10px] text-slate-400">Avance moyenne entre le vote initial et le début du créneau, en jours décimaux. Les votes ensuite annulés ou mis en attente restent inclus.</p>' +
       '<p class="mb-2 text-[10px] font-semibold text-emerald-200">Première séance comptabilisée : mardi 10 novembre 2026. Total saison : taux sur ' + nombreTotalSeances + ' séances relevées. Chaque catégorie utilise son propre nombre de séances relevées. Le classeur téléchargé conserve les nombres bruts.</p>' +
-      '<div class="mb-2 sm:hidden">' +
+      '<div class="hidden">' +
         '<p class="mb-1 text-[10px] text-slate-400">Choisis une période pour voir ses indicateurs sans défilement horizontal.</p>' +
         '<div class="grid grid-cols-3 gap-1" role="group" aria-label="Période des statistiques">' +
           '<button type="button" data-vue-stats="total" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">Total saison</button>' +
@@ -1561,7 +1565,7 @@
           '<button type="button" data-vue-stats="jeudi" aria-pressed="false" class="rounded-lg border px-2 py-1.5 text-[11px] font-bold">' + (labels[1] || 'Autre') + '</button>' +
         '</div>' +
       '</div>' +
-      '<div id="admin-stats-table-scroll" data-vue="' + vueMobileStats + '" class="overflow-x-auto rounded-lg border border-slate-700" data-single="' + (!labels[1]) + '" style="-webkit-overflow-scrolling:touch">' +
+      '<div id="admin-stats-table-scroll" data-vue="' + vueMobileStats + '" class="overflow-x-auto rounded-lg border border-slate-700" data-single="' + (!labels[1]) + '" data-total-only="true" style="-webkit-overflow-scrolling:touch">' +
         '<table class="admin-stats-table w-full text-[10px] text-slate-200">' +
           '<thead>' +
             '<tr class="bg-slate-800 text-[10px] uppercase">' +
@@ -1740,6 +1744,50 @@
     }
   }
 
+  const nomsMotifsSession = {mauvais_temps:'Mauvais temps',pas_assez_joueurs:'Pas assez de joueurs',autre:'Autre souci'};
+  function choisirMotifAnnulation(existant = null) {
+    const choix = prompt('Motif de l’annulation :\n1 — Mauvais temps\n2 — Pas assez de joueurs\n3 — Autre souci\n\nSaisis 1, 2 ou 3 :', 
+      existant ? ({mauvais_temps:'1',pas_assez_joueurs:'2',autre:'3'})[existant.motif] || '' : '');
+    if (choix === null) return null;
+    const motif = ({'1':'mauvais_temps','2':'pas_assez_joueurs','3':'autre'})[choix.trim()];
+    if (!motif) { alert('Choisis 1, 2 ou 3.'); return null; }
+    let detail = null;
+    if (motif === 'autre') {
+      detail = prompt('Décris le souci (500 caractères maximum) :',existant?.detail || '');
+      if (detail === null) return null;
+      detail = detail.trim();
+      if (!detail || detail.length > 500) { alert('Renseigne un motif de 1 à 500 caractères.'); return null; }
+    }
+    return {motif,detail};
+  }
+  function afficherMotifsAnnulations(lignes) {
+    const zone = document.getElementById('admin-stats-global');
+    if (!zone) return;
+    let bloc = document.getElementById('admin-historique-motifs');
+    if (!bloc) {
+      bloc = document.createElement('section');
+      bloc.id = 'admin-historique-motifs';
+      bloc.className = 'mt-4 rounded-lg border border-slate-600 bg-slate-800/70 p-3';
+      zone.insertAdjacentElement('afterend',bloc);
+    }
+    bloc.innerHTML = '<h5 class="mb-2 text-sm font-bold text-slate-100">Motifs des sessions annulées</h5>' +
+      (lignes.length ? lignes.map((r,i) => {
+        const date = new Date(r.date_creneau).toLocaleString('fr-FR',{timeZone:'Indian/Reunion',weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+        return '<div class="mb-2 rounded bg-slate-700 p-2 text-xs text-slate-200"><b>' + echapper(date) + '</b><p>' +
+          echapper(nomsMotifsSession[r.motif] || r.motif) + (r.detail ? ' : ' + echapper(r.detail) : '') +
+          (r.reactive_le ? ' · Session relancée' : '') + '</p><button type="button" data-motif-index="' + i + '" class="mt-1 text-blue-200 underline">Modifier le motif</button></div>';
+      }).join('') : '<p class="text-xs text-slate-400">Aucune annulation de session enregistrée.</p>');
+    bloc.querySelectorAll('[data-motif-index]').forEach(bouton => bouton.addEventListener('click',async () => {
+      const r = lignes[Number(bouton.dataset.motifIndex)];
+      const choix = choisirMotifAnnulation(r);
+      if (!choix) return;
+      try {
+        await appelerFonctionAdmin('update_cancellation_reason',{sessionId:r.session_id,date_creneau:r.date_creneau,...choix});
+        await chargerDonneesGestionAdmin();
+      } catch (error) { alert('Modification impossible : ' + (error.message || error)); }
+    }));
+  }
+
   async function basculerAnnulation(sessionId) {
     if (!profil.admin || !motDePasseAdminEnMemoire) {
       return alert('Le mode Administrateur a expiré. Rouvre Profil et reconnecte-toi.');
@@ -1761,9 +1809,11 @@
       return;
     }
 
+    const raison = annuler ? choisirMotifAnnulation() : {motif:null,detail:null};
+    if (!raison) return;
     try {
       await appelerFonctionAdmin('set_session_status', {
-        sessionId,
+        sessionId, date_creneau: session.debut_date, ...raison,
         statut: annuler ? 'annulee' : 'ouvert'
       });
       await rechargerTout();

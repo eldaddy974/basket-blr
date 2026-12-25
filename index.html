@@ -1455,10 +1455,13 @@
     }
     const noms = {mardi:'Mardi',jeudi:'Jeudi',dimanche:'Dimanche',mercredi:'Mercredi'};
     const labels = [noms[vueStatsLieu] || 'Toutes les sessions',null];
-    const blocs = ['mardi','jeudi','dimanche','mercredi'].map((jour,i) =>
-      [noms[jour], calculerStatsGlobalesSaison(donneesStatsLieu(brut,jour)).total,
-       ['border-blue-700','border-orange-700','border-blue-700','border-orange-700'][i]]);
-    blocs.push(['Total saison',calculerStatsGlobalesSaison(donneesStatsLieu(brut,'total')).total,'border-emerald-700']);
+    const blocs = [
+      ['Total saison · Gymnase',calculerStatsGlobalesSaison(donneesStatsLieu(brut,'gymnase')).total,'border-blue-500','gymnase'],
+      ['Total saison · Extérieur',calculerStatsGlobalesSaison(donneesStatsLieu(brut,'exterieur')).total,'border-orange-500','exterieur'],
+      ...['mardi','jeudi','dimanche','mercredi'].map((jour,i) =>
+        [noms[jour],calculerStatsGlobalesSaison(donneesStatsLieu(brut,jour)).total,
+         ['border-blue-700','border-orange-700','border-blue-700','border-orange-700'][i]])
+    ];
     afficherStatsVue(donneesStatsLieu(brut,vueStatsLieu), labels, blocs);
     afficherMotifsAnnulations(brut.cancellationReasons || []);
 
@@ -1494,20 +1497,15 @@
     }
     return totaux;
   }
-  function htmlTauxAnnulationSaison(resultat) {
-    const taux = calculerAnnulationsParLieu(resultat);
-    const total = {
-      prevues:taux.gymnase.prevues+taux.exterieur.prevues,
-      annulees:taux.gymnase.annulees+taux.exterieur.annulees,
-      inconnues:taux.gymnase.inconnues+taux.exterieur.inconnues
-    };
-    return '<div class="mt-3 border-t border-slate-600 pt-2 space-y-2"><h6 class="text-xs font-bold text-slate-100">Annulations de sessions · saison</h6>' +
-      [['Gymnase',taux.gymnase],['Extérieur',taux.exterieur],['Toutes les sessions',total]].map(([nom,t]) => {
-        const pct = t.prevues ? (100*t.annulees/t.prevues).toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' %' : '—';
-        return '<p class="text-xs text-slate-200"><b>' + nom + ' : ' + (t.inconnues ? '≥ ' : '') + pct + '</b> · ' +
-          t.annulees + ' annulée(s) connue(s) sur ' + t.prevues + '</p>';
-      }).join('') +
-      '<p class="text-[11px] text-slate-400">Le dimanche et le mercredi comptent dans Extérieur ; mardi et jeudi dans Gymnase. Les annulations antérieures au 23 décembre ne sont pas toutes renseignées : les taux indiqués sont des minimums lorsqu’une partie du suivi manque. Les annulations de joueurs sont exclues.</p></div>';
+  function htmlTauxAnnulationSaison(resultat, lieu) {
+    const t = calculerAnnulationsParLieu(resultat)[lieu];
+    const pct = t.prevues ? (100*t.annulees/t.prevues).toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' %' : '—';
+    return '<div class="mt-2 border-t border-slate-600 pt-2">' +
+      '<p class="text-[11px] text-slate-400">Sessions annulées</p>' +
+      '<p class="text-base font-bold text-amber-200">' + (t.inconnues ? '≥ ' : '') + pct + '</p>' +
+      '<p class="text-xs text-slate-300">' + t.annulees + ' annulée(s) connue(s) sur ' + t.prevues + ' session(s) recensée(s)</p>' +
+      (t.inconnues ? '<p class="mt-1 text-[11px] text-slate-400">Les annulations avant le 23 décembre ne sont pas toutes renseignées : ce taux est un minimum.</p>' : '') +
+      '</div>';
   }
   function afficherStatsVue(resultat, labels, blocs) {
     const zoneGlobal = document.getElementById('admin-stats-global');
@@ -1524,7 +1522,7 @@
     if (zoneGlobal) {
       // Les blocs sont calculés séparément pour chaque jour.
       const avertissement = global.officiel ? '' : '<p class="mb-2 rounded-lg border border-amber-700 bg-amber-950/60 p-2 text-[11px] font-semibold text-amber-200">APERÇU TEST · créneaux actuels seulement; non inclus au cumul de saison.</p>';
-      zoneGlobal.innerHTML = avertissement + blocs.map(([titre, stats, bordure]) =>
+      zoneGlobal.innerHTML = avertissement + blocs.map(([titre, stats, bordure, lieu]) =>
         '<article class="rounded-lg border ' + bordure + ' bg-slate-800/70 p-2">' +
           '<h5 class="text-xs font-bold text-slate-100">' + titre + ' <span class="font-normal text-slate-400">(' + stats.seances + ' créneau' + (stats.seances === 1 ? '' : 'x') + ' relevé' + (stats.seances === 1 ? '' : 's') + ')</span></h5>' +
           '<div class="mt-1 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] leading-tight">' +
@@ -1535,7 +1533,7 @@
             '<p><span class="text-slate-400">Moy. annulations / créneau</span><br><b>' + formatMoyenne(stats.moyAnnulations) + '</b></p>' +
             '<p><span class="text-slate-400">Moy. absences / créneau</span><br><b>' + formatMoyenne(stats.moyAbsences) + '</b></p>' +
           '</div>' +
-          (titre === 'Total saison' ? htmlTauxAnnulationSaison(statsAdminData || resultat) : '') +
+          (lieu ? htmlTauxAnnulationSaison(statsAdminData || resultat, lieu) : '') +
         '</article>'
       ).join('');
     }
